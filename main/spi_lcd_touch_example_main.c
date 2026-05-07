@@ -82,6 +82,11 @@ static const char *TAG = "example";
 // different tasks, so use a mutex to protect it
 static _lock_t lvgl_api_lock;
 
+static esp_lcd_touch_handle_t tp_handle = NULL;
+
+uint16_t last_touch_x = 0;
+uint16_t last_touch_y = 0;
+
 extern void example_lvgl_demo_ui(lv_disp_t *disp);
 
 static bool
@@ -104,21 +109,49 @@ static void example_lvgl_port_update_callback(lv_display_t *disp) {
     // Rotate LCD display
     esp_lcd_panel_swap_xy(panel_handle, false);
     esp_lcd_panel_mirror(panel_handle, true, false);
+#if CONFIG_EXAMPLE_LCD_TOUCH_ENABLED
+    if (tp_handle) {
+      esp_lcd_touch_set_swap_xy(tp_handle, true);
+      esp_lcd_touch_set_mirror_x(tp_handle, true);
+      esp_lcd_touch_set_mirror_y(tp_handle, true);
+    }
+#endif
     break;
   case LV_DISPLAY_ROTATION_90:
     // Rotate LCD display
     esp_lcd_panel_swap_xy(panel_handle, true);
     esp_lcd_panel_mirror(panel_handle, true, true);
+#if CONFIG_EXAMPLE_LCD_TOUCH_ENABLED
+    if (tp_handle) {
+      esp_lcd_touch_set_swap_xy(tp_handle, true);
+      esp_lcd_touch_set_mirror_x(tp_handle, false);
+      esp_lcd_touch_set_mirror_y(tp_handle, false);
+    }
+#endif
     break;
   case LV_DISPLAY_ROTATION_180:
     // Rotate LCD display
     esp_lcd_panel_swap_xy(panel_handle, false);
     esp_lcd_panel_mirror(panel_handle, false, true);
+#if CONFIG_EXAMPLE_LCD_TOUCH_ENABLED
+    if (tp_handle) {
+      esp_lcd_touch_set_swap_xy(tp_handle, true);
+      esp_lcd_touch_set_mirror_x(tp_handle, true);
+      esp_lcd_touch_set_mirror_y(tp_handle, true);
+    }
+#endif
     break;
   case LV_DISPLAY_ROTATION_270:
     // Rotate LCD display
     esp_lcd_panel_swap_xy(panel_handle, true);
     esp_lcd_panel_mirror(panel_handle, false, false);
+#if CONFIG_EXAMPLE_LCD_TOUCH_ENABLED
+    if (tp_handle) {
+      esp_lcd_touch_set_swap_xy(tp_handle, true);
+      esp_lcd_touch_set_mirror_x(tp_handle, false);
+      esp_lcd_touch_set_mirror_y(tp_handle, false);
+    }
+#endif
     break;
   }
 }
@@ -155,6 +188,8 @@ static void example_lvgl_touch_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     data->point.x = touchpad_x[0];
     data->point.y = touchpad_y[0];
     data->state = LV_INDEV_STATE_PRESSED;
+    last_touch_x = touchpad_x[0];
+    last_touch_y = touchpad_y[0];
   } else {
     data->state = LV_INDEV_STATE_RELEASED;
   }
@@ -320,15 +355,15 @@ void app_main(void) {
                                            &tp_io_config, &tp_io_handle));
 
   esp_lcd_touch_config_t tp_cfg = {
-      .x_max = EXAMPLE_LCD_H_RES,
-      .y_max = EXAMPLE_LCD_V_RES,
+      .x_max = EXAMPLE_LCD_V_RES,
+      .y_max = EXAMPLE_LCD_H_RES,
       .rst_gpio_num = -1,
       .int_gpio_num = 36,
       .flags =
           {
-              .swap_xy = 0,
-              .mirror_x = 0,
-              .mirror_y = 0,
+              .swap_xy = 1,
+              .mirror_x = 1,
+              .mirror_y = 1,
           },
   };
   esp_lcd_touch_handle_t tp = NULL;
@@ -340,6 +375,7 @@ void app_main(void) {
   ESP_LOGI(TAG, "Initialize touch controller XPT2046");
   ESP_ERROR_CHECK(esp_lcd_touch_new_spi_xpt2046(tp_io_handle, &tp_cfg, &tp));
 #endif
+  tp_handle = tp;
 
   static lv_indev_t *indev;
   indev = lv_indev_create(); // Input device driver (Touch)
